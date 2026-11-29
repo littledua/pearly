@@ -2209,6 +2209,13 @@ function updatePreview(){
 $('q').addEventListener('input',updatePreview);
 $('cny').addEventListener('input',updatePreview);
 $('d').value=todayStr();$('d').max=todayStr();
+// App can stay open across midnight: keep "today" fresh for the date limit and the screen.
+let lastDay=todayStr();
+function syncToday(){const t=todayStr();$('d').max=t;if(t!==lastDay){if($('d').value===lastDay)$('d').value=t;lastDay=t;render()}}
+['focus','pointerdown'].forEach(ev=>$('d').addEventListener(ev,syncToday));
+$('add').addEventListener('pointerdown',syncToday);$('add').addEventListener('click',syncToday,true);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncToday()});
+setInterval(syncToday,60000);
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();
   const p=parseInput($('q').value);
@@ -2297,7 +2304,7 @@ function openSheet(id){
     $('cny').value=x.cny?String(x.cny).replace('.',','):'';
   }else{
     instN=0;instKnown=[];$('instN').value='';
-    formMode=typeof id==='object'&&id&&id.mode?id.mode:'out';$('q').value='';$('cny').value='';$('due').value='';$('d').value=todayStr();manualCat=false;
+    formMode=typeof id==='object'&&id&&id.mode?id.mode:'out';$('q').value='';$('cny').value='';$('due').value='';$('d').max=todayStr();$('d').value=todayStr();manualCat=false;
     if(id&&id.acct)selAcct=id.acct;
     if(selCat==='doite'||!visibleCats().some(c=>c.id===selCat))fixSel();
   }
