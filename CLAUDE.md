@@ -17,11 +17,11 @@ Pearly là sổ tiền cá nhân của chủ shop (Tiệm Dứa + Pinya Printing
     - `pearly_profile(user_id, data jsonb, updated_at)`: ví/thẻ, mục chi, ngân sách, số dư gốc (anchor), offset.
     - `pearly_owners(user_id)`: danh sách chủ được dùng Pearly. RLS chặn mọi người khác.
     - Hàm `pearly_is_owner()` và `pearly_td_events(from_code text)`: trả tiền khách CK đã xác nhận, CK đang chờ, phí ship (khi hàng về kho) tính từ đơn `from_code`.
-  - **Pinya**, project `sdplwfpmbavcfjfxfecf` (https://sdplwfpmbavcfjfxfecf.supabase.co): có `pearly_owners` và hàm `pearly_pp_events()` (đọc bảng `records`: order, printjob, jobfee, logistic). Project này nằm ở nhóm Supabase khác, `list_projects` không thấy, nhưng gọi thẳng bằng mã project thì được.
-- Khoá công khai (publishable) của hai project nằm trong `SBCONF` ở `index.html`. Không đưa khoá bí mật vào repo.
-- Đăng nhập: email + mật khẩu tài khoản admin. Cả hai project đều có tài khoản của chủ. App tự đăng nhập Pinya bằng cùng mật khẩu, sai thì hiện nút "Đăng nhập Pinya".
+  - **Pinya**: từ 12/2026 máy chủ Pinya chuyển sang Cloudflare (repo `littledua/pinyaprinting`, thư mục `functions/` + `server/`). Pearly đăng nhập bằng `POST https://pinyaprinting.pages.dev/api/login` (tài khoản admin Pinya, cột `pearly` trong bảng `users` phải bằng 1), rồi đọc tiền qua `GET /api/pearly` (trả cùng dạng như hàm `pearly_pp_events()` cũ: orders, jobs, fees, whs). Client trong `index.html` là `pinyaClient`.
+- Khoá công khai (publishable) của Supabase Tiệm Dứa nằm trong `SBCONF` ở `index.html`. Không đưa khoá bí mật vào repo.
+- Đăng nhập: email + mật khẩu tài khoản admin. Tiệm Dứa (Supabase) và Pinya (Cloudflare) đều có tài khoản của chủ. App tự đăng nhập Pinya bằng cùng mật khẩu, sai thì hiện nút "Đăng nhập Pinya".
 - Code gọi Supabase bằng REST tự viết (`sbClient`), không dùng thư viện supabase-js. Máy Claude bị chặn tải npm/CDN.
-- Ghi chép trên máy: `pearly-cache-v1` (bản sao sổ), `pearly-outbox-v1` (thay đổi chờ mạng), `pearly-auth-td`/`pearly-auth-pp` (phiên đăng nhập). Mất mạng vẫn ghi được, có mạng lại thì tự lưu lên.
+- Ghi chép trên máy: `pearly-cache-v1` (bản sao sổ), `pearly-outbox-v1` (thay đổi chờ mạng), `pearly-auth-td`/`pearly-auth-pinya` (phiên đăng nhập). Mất mạng vẫn ghi được, có mạng lại thì tự lưu lên.
 
 ## Lịch sử
 - Lúc đầu Pearly là một artifact trong Claude, tên cũ "Sổ Xèng". Sổ khi đó lưu trong kho dữ liệu của artifact. Artifact cũ giờ có dòng nhắc chuyển qua app.

@@ -1025,8 +1025,7 @@ function setStatus(s){statusPersonal=s;renderStatus()}
 
 // ===== Supabase: tiny REST client (no library needed) =====
 const SBCONF={
-  td:{url:'https://aornraushxlloskdcqne.supabase.co',key:'sb_publishable_jYjOaekJKJkFb_mRBD7pWQ__kAzGMJ0'},
-  pp:{url:'https://sdplwfpmbavcfjfxfecf.supabase.co',key:'sb_publishable_SUCM5H8OFZYV2nFKc-w9SA_SH8YAVaF'}
+  td:{url:'https://aornraushxlloskdcqne.supabase.co',key:'sb_publishable_jYjOaekJKJkFb_mRBD7pWQ__kAzGMJ0'}
 };
 function sbClient(name,url,key){
   const SK='pearly-auth-'+name;let ses=null;
@@ -1068,7 +1067,29 @@ function sbClient(name,url,key){
     del:(table,q)=>req(table+'?'+q,{method:'DELETE',headers:{Prefer:'return=minimal'}})
   };
 }
-var TD=sbClient('td',SBCONF.td.url,SBCONF.td.key), PP=sbClient('pp',SBCONF.pp.url,SBCONF.pp.key);
+// Pinya đã chuyển máy chủ sang Cloudflare: đăng nhập bằng tài khoản admin Pinya, đọc tiền qua /api/pearly
+function pinyaClient(base){
+  const SK='pearly-auth-pinya';let ses=null;
+  try{ses=JSON.parse(localStorage.getItem(SK)||'null')}catch(e){}
+  const store=v=>{ses=v;try{v?localStorage.setItem(SK,JSON.stringify(v)):localStorage.removeItem(SK)}catch(e){}};
+  async function call(path,opt){
+    opt=opt||{};const h={'Content-Type':'application/json'};
+    if(ses&&ses.token)h.Authorization='Bearer '+ses.token;
+    const r=await fetch(base+path,{method:opt.method||'GET',cache:'no-store',headers:h,body:opt.body===undefined?undefined:JSON.stringify(opt.body)});
+    const j=await r.json().catch(()=>null);
+    if(!r.ok){const e=new Error((j&&j.error)||('HTTP '+r.status));e.status=r.status;
+      e.code=r.status===401?(path==='/api/login'?'invalid_credentials':'no_session'):r.status===403?'42501':('http_'+r.status);
+      if(r.status===401&&path!=='/api/login')store(null);throw e}
+    return j;
+  }
+  return {
+    get session(){return ses},
+    async signIn(email,password){const j=await call('/api/login',{method:'POST',body:{email,password}});store({token:j.token,user:{email:j.email}});return ses},
+    signOut(){if(ses&&ses.token)call('/api/logout',{method:'POST',body:{}}).catch(()=>{});store(null)},
+    rpc:fn=>fn==='pearly_pp_events'?call('/api/pearly'):Promise.reject(new Error('Không có hàm '+fn))
+  };
+}
+var TD=sbClient('td',SBCONF.td.url,SBCONF.td.key), PP=pinyaClient('https://pinyaprinting.pages.dev');
 const CKEY='pearly-cache-v1',OKEY='pearly-outbox-v1';
 function normProfile(d){d=d||{};return {budget:Number(d.budget)||0,offset:Number(d.offset)||0,anchor:d.anchor&&d.anchor.ts?d.anchor:null,shopFrom:typeof d.shopFrom==='string'?d.shopFrom:'',tdFrom:typeof d.tdFrom==='string'?d.tdFrom:'',includePersonal:d.includePersonal!==false,cats:Array.isArray(d.cats)?d.cats:[],hidden:Array.isArray(d.hidden)?d.hidden:[],names:d.names&&typeof d.names==='object'?d.names:{},accounts:Array.isArray(d.accounts)?d.accounts:null,hcFix3:!!d.hcFix3}}
 function cacheSave(){try{localStorage.setItem(CKEY,JSON.stringify({items,profile,who:TD.session&&TD.session.user.id}))}catch(e){}}
