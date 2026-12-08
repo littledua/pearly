@@ -917,6 +917,7 @@ function catMeta(id,fallback){
 const SHOPCAT={
   doite:{label:'Đổi tệ',color:'var(--c-doite)'},
   td_ship:{label:'Ship nhập kho · Tiệm Dứa',color:'var(--s-td)'},
+  td_refund:{label:'Hoàn tiền khách · Tiệm Dứa',color:'var(--s-td)'},
   pp_ship:{label:'Ship, phụ phí · Pinya',color:'var(--s-pp)'}
 };
 const SRC={td:{label:'Tiệm Dứa',color:'var(--s-td)'},pp:{label:'Pinya',color:'var(--s-pp)'},me:{label:'Cá nhân',color:'var(--s-me)'},fx:{label:'Đổi tệ',color:'var(--c-doite)'}};
@@ -1297,6 +1298,8 @@ function mapTD(rows){
       (ev.dir==='pending'?pending:events).push(ev);
     }else if(r.kind==='ship'){
       events.push({id:'td-s-'+r.ref,src:'td',dir:'out',amount,ts,cat:'td_ship',icon:SPR.ship,title:'Ship nhập kho · '+r.ref,sub:'Hàng về kho VN'});
+    }else if(r.kind==='refund'){
+      events.push({id:'td-r-'+i+'-'+r.ref,src:'td',dir:'out',amount,ts,cat:'td_refund',icon:SPR.gone,title:'Hoàn tiền khách · '+r.ref,sub:(r.who||'')+(r.sub?' · '+r.sub:'')});
     }
   });
   return {events,pending};
