@@ -41,7 +41,7 @@ Pearly là sổ tiền cá nhân của chủ shop (Tiệm Dứa + Pinya Printing
   - Tiệm Dứa tính từ đơn **DH00040**: cộng khi chủ xác nhận khách CK, trừ phí ship khi hàng về kho, trừ tiền **hoàn lại khách** (nhà bán hủy món, vào ngày chuyển trả). Tiền hàng: đơn nhập **trả tệ** thì chỉ trừ **ví tệ**; đơn nhập **quẹt thẻ** (VND, cột `inbound_orders.paid_by_card`) thì trừ **ngân hàng** lúc tạo đơn (khoản `buy` của `pearly_td_events`). Nháp và đơn hủy không tính.
   - Pinya tính từ ngày **07/10/2026**.
   - Đơn chưa có thanh toán thì không cộng gì.
-- **Ví tệ** = số tệ thật chủ nhập (`profile.cnyAnchor`) + tệ đổi được (khoản `doite`) − tệ trả đơn nhập Tiệm Dứa, chỉ tính các khoản sau lúc nhập. Pinya chưa nối (chủ đang thêm ô trả tệ/VND bên Pinya).
+- **Ví tệ** = số tệ thật chủ nhập (`profile.cnyAnchor`) + tệ đổi được (khoản `doite`) − tệ trả đơn nhập Tiệm Dứa − tệ đơn in Pinya (Pinya luôn trả bằng tệ: tổng `cny × qty` các dòng, lúc tạo đơn in), chỉ tính các khoản sau lúc nhập.
 - **Thẻ/ví:**
   - MoMo, ZaloPay, SPayLater: hạn ngày **10**.
   - Thẻ tín dụng HC: hạn ngày **12**, sao kê ngày 31.

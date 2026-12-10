@@ -1325,7 +1325,7 @@ function ppShipQuote(w,kg){
   return Math.max(Math.round(kg*(+r.price||0)),+w.minCharge||0);
 }
 function mapPP(d){
-  const events=[],pending=[];
+  const events=[],pending=[],cny=[];
   const orders=d.orders||[],jobs=d.jobs||[],fees=d.fees||[],whs=d.whs||[];
   const inJob=new Set();jobs.forEach(j=>(j.lines||[]).forEach(l=>inJob.add(l.orderId)));
   orders.forEach(o=>{
@@ -1346,13 +1346,16 @@ function mapPP(d){
   });
   jobs.forEach(j=>{
     const code=j.code||j.id;
+    // Pinya print jobs are always paid in yuan: off the yuan wallet when the job is created.
+    const jc=Math.round((j.lines||[]).reduce((a,l)=>a+(+l.cny||0)*(+l.qty||0),0)*100)/100;
+    if(jc>0){const ts=+j.createdAt||+j._upd||Date.now();cny.push({id:'pp-j-'+j.id,src:'pp',cny:jc,ts,date:tsDate(ts),title:'Đơn in · '+code,sub:''})}
     if(+j.kg>0){
       const w=whs.find(x=>x.id===j.whId); const cost=ppShipQuote(w,j.kg);
       if(cost>0) events.push({id:'pp-jsh-'+j.id,src:'pp',dir:'out',amount:cost,ts:+j._upd||+j.createdAt||Date.now(),cat:'pp_ship',icon:SPR.ship,title:'Ship về kho · '+code,sub:(w?w.name+' · ':'')+String(j.kg).replace('.',',')+' kg'});
     }
   });
   fees.forEach(f=>{const a=Math.round(+f.amount||0);if(a>0)events.push({id:'pp-fee-'+f.id,src:'pp',dir:'out',amount:a,ts:+f.createdAt||Date.now(),cat:'pp_ship',title:'Phụ phí · '+(f.name||'đơn in'),sub:(f.jobIds||[]).length+' đơn in'})});
-  return {events,pending};
+  return {events,pending,cny};
 }
 
 // ===== combine =====
@@ -1433,7 +1436,7 @@ function cnyCard(evs){
   const inC=moves.filter(m=>m.in).reduce((s,m)=>s+m.cny,0),outC=moves.filter(m=>!m.in).reduce((s,m)=>s+m.cny,0);
   const open=openPanel&&openPanel.id==='cny';
   const stat=bal===null?'<b class="none">Chưa nhập</b>':'<b'+(bal<0?' style="color:var(--danger)"':'')+'>'+fmtCny(bal)+' tệ</b>';
-  const info=an&&an.ts?'Từ '+hhmm(an.ts)+', '+fmtDM(an.date)+': đổi thêm '+fmtCny(inC)+' tệ · trả đơn nhập '+fmtCny(outC)+' tệ.':'Nhập số tệ đang có, app tự cộng khi đổi tệ và tự trừ khi đặt đơn nhập hàng trả bằng tệ. Đơn quẹt thẻ trừ ngân hàng.';
+  const info=an&&an.ts?'Từ '+hhmm(an.ts)+', '+fmtDM(an.date)+': đổi thêm '+fmtCny(inC)+' tệ · trả đơn nhập, đơn in '+fmtCny(outC)+' tệ.':'Nhập số tệ đang có, app tự cộng khi đổi tệ và tự trừ khi đặt đơn nhập Tiệm Dứa trả bằng tệ và đơn in Pinya. Đơn nhập quẹt thẻ trừ ngân hàng.';
   const panel=open?'<div class="panel" data-panel="cny"><div class="row"><label>Số tệ thật đang có<input id="cnyIn" type="text" inputmode="decimal" placeholder="Ví dụ 1.250,5"></label></div>'+
     '<div class="row"><button class="primary" type="button" data-act="cnysave" data-id="cny">Lưu</button><button class="ghost" type="button" data-act="close">Thôi</button></div>'+
     '<div class="hint">Mở app ví tệ coi số dư rồi nhập vô. Từ giờ app cộng trừ tiếp từ con số này.</div></div>':'';
