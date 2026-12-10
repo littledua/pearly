@@ -918,6 +918,7 @@ const SHOPCAT={
   doite:{label:'Đổi tệ',color:'var(--c-doite)'},
   td_ship:{label:'Ship nhập kho · Tiệm Dứa',color:'var(--s-td)'},
   td_refund:{label:'Hoàn tiền khách · Tiệm Dứa',color:'var(--s-td)'},
+  td_buy:{label:'Mua hàng quẹt thẻ · Tiệm Dứa',color:'var(--s-td)'},
   pp_ship:{label:'Ship, phụ phí · Pinya',color:'var(--s-pp)'}
 };
 const SRC={td:{label:'Tiệm Dứa',color:'var(--s-td)'},pp:{label:'Pinya',color:'var(--s-pp)'},me:{label:'Cá nhân',color:'var(--s-me)'},fx:{label:'Đổi tệ',color:'var(--c-doite)'}};
@@ -996,10 +997,10 @@ function guessCat(note){
 
 // ===== state =====
 let items=[], loaded=false, backend=null;
-let profile={hcFix3:false,budget:0,offset:0,anchor:null,shopFrom:'',tdFrom:'',includePersonal:true,cats:[],hidden:[],names:{},accounts:null};
+let profile={hcFix3:false,budget:0,offset:0,anchor:null,cnyAnchor:null,shopFrom:'',tdFrom:'',includePersonal:true,cats:[],hidden:[],names:{},accounts:null};
 const shop={
-  td:{state:'loading',events:[],pending:[],at:0,msg:''},
-  pp:{state:'loading',events:[],pending:[],at:0,msg:''}
+  td:{state:'loading',events:[],pending:[],cny:[],at:0,msg:''},
+  pp:{state:'loading',events:[],pending:[],cny:[],at:0,msg:''}
 };
 let viewMonth=todayStr().slice(0,7);
 let formMode='out',editingId=null,instN=0;
@@ -1007,7 +1008,7 @@ let selCat='an',manualCat=false,filter='all',editingOffset=false,selAcct='bank',
 
 // ===== personal storage: per-person db, else this browser =====
 const LKEY='so-xeng-v1';
-function localLoad(){try{const v=JSON.parse(localStorage.getItem(LKEY)||'null');if(v){items=v.items||[];profile=Object.assign(profile,{budget:v.budget||0,offset:v.offset||0,anchor:v.anchor&&v.anchor.ts?v.anchor:null,shopFrom:typeof v.shopFrom==='string'?v.shopFrom:'',tdFrom:typeof v.tdFrom==='string'?v.tdFrom:'',includePersonal:v.includePersonal!==false,cats:Array.isArray(v.cats)?v.cats:[],hidden:Array.isArray(v.hidden)?v.hidden:[],names:v.names&&typeof v.names==='object'?v.names:{},accounts:Array.isArray(v.accounts)?v.accounts:null,hcFix3:!!v.hcFix3});{const mg=migrateHC(profile);if(mg){profile=mg;try{localStorage.setItem(LKEY,JSON.stringify(Object.assign({items},profile)))}catch(e){}}}}}catch(e){}}
+function localLoad(){try{const v=JSON.parse(localStorage.getItem(LKEY)||'null');if(v){items=v.items||[];profile=Object.assign(profile,{budget:v.budget||0,offset:v.offset||0,anchor:v.anchor&&v.anchor.ts?v.anchor:null,cnyAnchor:v.cnyAnchor&&v.cnyAnchor.ts?v.cnyAnchor:null,shopFrom:typeof v.shopFrom==='string'?v.shopFrom:'',tdFrom:typeof v.tdFrom==='string'?v.tdFrom:'',includePersonal:v.includePersonal!==false,cats:Array.isArray(v.cats)?v.cats:[],hidden:Array.isArray(v.hidden)?v.hidden:[],names:v.names&&typeof v.names==='object'?v.names:{},accounts:Array.isArray(v.accounts)?v.accounts:null,hcFix3:!!v.hcFix3});{const mg=migrateHC(profile);if(mg){profile=mg;try{localStorage.setItem(LKEY,JSON.stringify(Object.assign({items},profile)))}catch(e){}}}}}catch(e){}}
 function localSave(){try{localStorage.setItem(LKEY,JSON.stringify(Object.assign({items},profile)))}catch(e){}}
 function useLocal(){
   localLoad();loaded=true;
@@ -1092,7 +1093,7 @@ function pinyaClient(base){
 }
 var TD=sbClient('td',SBCONF.td.url,SBCONF.td.key), PP=pinyaClient('https://pinyaprinting.pages.dev');
 const CKEY='pearly-cache-v1',OKEY='pearly-outbox-v1';
-function normProfile(d){d=d||{};return {budget:Number(d.budget)||0,offset:Number(d.offset)||0,anchor:d.anchor&&d.anchor.ts?d.anchor:null,shopFrom:typeof d.shopFrom==='string'?d.shopFrom:'',tdFrom:typeof d.tdFrom==='string'?d.tdFrom:'',includePersonal:d.includePersonal!==false,cats:Array.isArray(d.cats)?d.cats:[],hidden:Array.isArray(d.hidden)?d.hidden:[],names:d.names&&typeof d.names==='object'?d.names:{},accounts:Array.isArray(d.accounts)?d.accounts:null,hcFix3:!!d.hcFix3}}
+function normProfile(d){d=d||{};return {budget:Number(d.budget)||0,offset:Number(d.offset)||0,anchor:d.anchor&&d.anchor.ts?d.anchor:null,cnyAnchor:d.cnyAnchor&&d.cnyAnchor.ts?d.cnyAnchor:null,shopFrom:typeof d.shopFrom==='string'?d.shopFrom:'',tdFrom:typeof d.tdFrom==='string'?d.tdFrom:'',includePersonal:d.includePersonal!==false,cats:Array.isArray(d.cats)?d.cats:[],hidden:Array.isArray(d.hidden)?d.hidden:[],names:d.names&&typeof d.names==='object'?d.names:{},accounts:Array.isArray(d.accounts)?d.accounts:null,hcFix3:!!d.hcFix3}}
 function cacheSave(){try{localStorage.setItem(CKEY,JSON.stringify({items,profile,who:TD.session&&TD.session.user.id}))}catch(e){}}
 function cacheLoad(){try{const v=JSON.parse(localStorage.getItem(CKEY)||'null');if(v&&TD.session&&v.who===TD.session.user.id){items=v.items||[];profile=normProfile(v.profile);loaded=true;return true}}catch(e){}return false}
 // changes wait here until Supabase has them, so nothing is lost on a weak connection
@@ -1269,13 +1270,13 @@ async function refreshShop(manual){
       try{
         const rows=await runSql(key);
         const out=key==='td'?mapTD(rows||[]):mapPP(rows||{});
-        Object.assign(shop[key],{state:'ok',events:out.events,pending:out.pending,at:Date.now(),msg:'',code:''});
+        Object.assign(shop[key],{state:'ok',events:out.events,pending:out.pending,cny:out.cny||[],at:Date.now(),msg:'',code:''});
         break;
       }catch(e){
         if(e&&e.retryable&&tries===0){tries++;await new Promise(r=>setTimeout(r,(e.retryAfterMs||1500)+Math.random()*1000));continue}
         const deny=['server_not_connected','needs_reauth','not_in_manifest','blocked_by_policy','approval_required','consent_required','selection_required'].includes(e&&e.code);
         shop[key].state=shop[key].at&&!deny?'stale':'err';
-        if(deny){shop[key].events=[];shop[key].pending=[]}
+        if(deny){shop[key].events=[];shop[key].pending=[];shop[key].cny=[]}
         shop[key].msg=errMsg(key,e);shop[key].code=(e&&e.code)||'lỗi lạ';shop[key].detail=String((e&&e.message)||'').slice(0,200);
         try{console.warn('Pearly',key,e)}catch(_){}
         break;
@@ -1289,7 +1290,7 @@ async function refreshShop(manual){
 
 // Tiệm Dứa rows → ledger events
 function mapTD(rows){
-  const events=[],pending=[];
+  const events=[],pending=[],cny=[];
   rows.forEach((r,i)=>{
     const ts=Date.parse(r.at)||Date.now(), amount=Number(r.amount)||0;
     if(r.kind==='ck'){
@@ -1300,9 +1301,13 @@ function mapTD(rows){
       events.push({id:'td-s-'+r.ref,src:'td',dir:'out',amount,ts,cat:'td_ship',icon:SPR.ship,title:'Ship nhập kho · '+r.ref,sub:'Hàng về kho VN'});
     }else if(r.kind==='refund'){
       events.push({id:'td-r-'+i+'-'+r.ref,src:'td',dir:'out',amount,ts,cat:'td_refund',icon:SPR.gone,title:'Hoàn tiền khách · '+r.ref,sub:(r.who||'')+(r.sub?' · '+r.sub:'')});
+    }else if(r.kind==='buy'){
+      // Goods ordered from suppliers: card (VND) → off the bank; yuan → off the yuan wallet only.
+      if(r.sub==='vnd'){if(amount>0)events.push({id:'td-b-'+r.ref,src:'td',dir:'out',amount,ts,cat:'td_buy',icon:SPR.ship,title:'Mua hàng quẹt thẻ · '+r.ref,sub:(r.who||'Nhập hàng')+(Number(r.cny)?' · '+fmtCny(Number(r.cny))+' tệ':'')})}
+      else if(r.sub==='cny'&&Number(r.cny)>0) cny.push({id:'td-b-'+r.ref,src:'td',cny:Number(r.cny),vnd:amount,ts,date:tsDate(ts),title:'Mua hàng · '+r.ref,sub:r.who||''});
     }
   });
-  return {events,pending};
+  return {events,pending,cny};
 }
 // Pinya documents → ledger events (same money rules as the Pinya admin)
 function ppMoney(o){
@@ -1405,6 +1410,41 @@ function bankBalance(evs){
   if(an&&an.ts) return an.amount+evs.reduce((s,e)=>s+(afterAnchor(e,an)?bankEffect(e):0),0);
   return balanceBase(evs)+(profile.offset||0);
 }
+// ===== ví tệ =====
+// Số tệ thật bà nhập (cnyAnchor) + tệ đổi được − tệ trả đơn nhập hàng, chỉ tính các khoản sau lúc nhập.
+function cnyMoves(evs){
+  const an=profile.cnyAnchor;if(!an||!an.ts) return [];
+  const ins=evs.filter(e=>e.src==='fx'&&e.cny>0&&afterAnchor(e,an)).map(e=>({cny:e.cny,date:e.date,ts:e.ts,title:e.title,in:true}));
+  const outs=shop.td.cny.concat(shop.pp.cny||[]).filter(e=>(e.ts||0)>an.ts).map(e=>Object.assign({},e,{in:false}));
+  return ins.concat(outs);
+}
+function cnyBalance(evs){
+  const an=profile.cnyAnchor;if(!an||!an.ts) return null;
+  return Math.round(cnyMoves(evs).reduce((s,m)=>s+(m.in?m.cny:-m.cny),an.amount)*100)/100;
+}
+function setRealCny(amount){
+  const np=Object.assign({},profile,{cnyAnchor:{amount,ts:Date.now(),date:todayStr()}});
+  profile=np;render();
+  if(!backend){toast('Sổ chưa mở xong, chờ chút nha');return}
+  backend.saveProfile(np).then(()=>toast('Đã khớp ví tệ '+fmtCny(amount)+' tệ'),()=>toast('Chưa lưu được, thử lại nha'));
+}
+function cnyCard(evs){
+  const an=profile.cnyAnchor,bal=cnyBalance(evs),moves=cnyMoves(evs);
+  const inC=moves.filter(m=>m.in).reduce((s,m)=>s+m.cny,0),outC=moves.filter(m=>!m.in).reduce((s,m)=>s+m.cny,0);
+  const open=openPanel&&openPanel.id==='cny';
+  const stat=bal===null?'<b class="none">Chưa nhập</b>':'<b'+(bal<0?' style="color:var(--danger)"':'')+'>'+fmtCny(bal)+' tệ</b>';
+  const info=an&&an.ts?'Từ '+hhmm(an.ts)+', '+fmtDM(an.date)+': đổi thêm '+fmtCny(inC)+' tệ · trả đơn nhập '+fmtCny(outC)+' tệ.':'Nhập số tệ đang có, app tự cộng khi đổi tệ và tự trừ khi đặt đơn nhập hàng trả bằng tệ. Đơn quẹt thẻ trừ ngân hàng.';
+  const panel=open?'<div class="panel" data-panel="cny"><div class="row"><label>Số tệ thật đang có<input id="cnyIn" type="text" inputmode="decimal" placeholder="Ví dụ 1.250,5"></label></div>'+
+    '<div class="row"><button class="primary" type="button" data-act="cnysave" data-id="cny">Lưu</button><button class="ghost" type="button" data-act="close">Thôi</button></div>'+
+    '<div class="hint">Mở app ví tệ coi số dư rồi nhập vô. Từ giờ app cộng trừ tiếp từ con số này.</div></div>':'';
+  return '<div class="acct" style="--c:var(--c-doite)"><div class="ahead"><span class="dot"></span><b>Ví tệ</b></div>'+
+    '<div class="astats"><div class="astat avail" style="grid-column:1/-1"><span>Số tệ hiện tại</span>'+stat+'</div></div>'+
+    '<div class="ainfo">'+info+'</div>'+
+    '<div class="aact"><button class="small main" type="button" data-act="cny" data-id="cny">'+(an?'Nhập lại số tệ thật':'Nhập số tệ thật')+'</button></div>'+panel+'</div>';
+}
+function parseCnyIn(v){const t=String(v||'').trim().replace(/\s/g,'');if(!t)return NaN;
+  const n=/,\d{1,2}$/.test(t)?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'');return Number(n)}
+
 function setRealBalance(amount){
   const np=Object.assign({},profile,{anchor:{amount,ts:Date.now(),date:todayStr()},offset:0});
   profile=np;render();
@@ -1681,8 +1721,8 @@ function renderAccts(evs,today,bal){
     if(a.type==='bank'){
       return '<div class="acct" style="--c:'+acctColor(a)+'"><div class="ahead"><span class="dot"></span><b>'+esc(a.name)+'</b></div>'+
         '<div class="astats"><div class="astat avail" style="grid-column:1/-1"><span>Số dư hiện tại</span><b'+(bal<0?' style="color:var(--danger)"':'')+'>'+money(bal)+' ₫</b></div></div>'+
-        '<div class="ainfo">Tiền khách CK vô đây. Đổi tệ, phí ship và trả nợ thẻ trừ từ đây.</div>'+
-        '<div class="aact"><button class="small main" type="button" data-act="bal" data-id="bank">Nhập số dư thật</button><button class="small" type="button" data-act="edit" data-id="bank">Đổi tên</button></div>'+acctPanel(a,{},today)+'</div>';
+        '<div class="ainfo">Tiền khách CK vô đây. Đổi tệ, phí ship, đơn nhập quẹt thẻ và trả nợ thẻ trừ từ đây.</div>'+
+        '<div class="aact"><button class="small main" type="button" data-act="bal" data-id="bank">Nhập số dư thật</button><button class="small" type="button" data-act="edit" data-id="bank">Đổi tên</button></div>'+acctPanel(a,{},today)+'</div>'+cnyCard(evs);
     }
     const st=acctStatus(a,evs,today);totalDebt+=st.debt;
     if(st.overdue>0) dues.push({a,amt:st.overdue,date:null,over:true});
@@ -1733,6 +1773,13 @@ $('accts').addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const act=b.dataset.act,id=b.dataset.id;
   if(act==='close'){openPanel=null;render();return}
+  if(act==='cny'){openPanel=openPanel&&openPanel.id==='cny'?null:{id:'cny',kind:'cny'};render();const f=$('cnyIn');if(f)f.focus();return}
+  if(act==='cnysave'){
+    const n=parseCnyIn($("cnyIn").value);
+    if(!isFinite(n)||n<0){toast('Gõ số tệ kiểu 1250 hoặc 1.250,5 nha');$('cnyIn').focus();return}
+    openPanel=null;setRealCny(Math.round(n*100)/100);
+    return;
+  }
   if(act==='edit'||act==='pay'||act==='bal'){openPanel=openPanel&&openPanel.id===id&&openPanel.kind===act?null:{id,kind:act};render();const f=$(act==='edit'?'aName':act==='bal'?'balIn':'payAmt');if(f)f.focus();return}
   if(act==='new'){openPanel={id:'__new',kind:'edit'};render();$('aName').focus();return}
   if(!backend){toast('Sổ chưa mở xong, chờ chút nha');return}
@@ -1810,6 +1857,7 @@ function renderSummary(month,isCur){
   const shopOut=sumAmt(month.filter(e=>e.dir==='out'&&!e.personal));
   const me=sumAmt(month.filter(e=>e.personal));
   const fxList=month.filter(e=>e.src==='fx'),fx=sumAmt(fxList),fxCny=fxList.reduce((a,e)=>a+(e.cny||0),0);
+  const buy=sumAmt(month.filter(e=>e.cat==='td_buy'));
   let budgetHtml='';
   if(profile.budget){
     const pct=me/profile.budget*100,st=pct>100?'over':pct>=80?'warn':'';
@@ -1817,7 +1865,7 @@ function renderSummary(month,isCur){
   }else budgetHtml='<div class="extra"><div class="sub"><button class="linkbtn" type="button" id="bEdit">Đặt ngân sách tháng</button></div></div>';
   $('summary').innerHTML=
     '<div class="cell"><div class="ctext"><span class="lbl">Tiền vào</span><span class="sub">Khách CK và tiền bà tự ghi</span></div><span class="val pos">+'+money(tin)+'</span></div>'+
-    '<div class="cell"><div class="ctext"><span class="lbl">Chi cho shop</span><span class="sub">Đổi tệ '+short(fx)+(fxCny?' ('+fmtCny(fxCny)+' tệ)':'')+' · ship '+short(shopOut-fx)+'</span></div><span class="val">−'+money(shopOut)+'</span></div>'+
+    '<div class="cell"><div class="ctext"><span class="lbl">Chi cho shop</span><span class="sub">Đổi tệ '+short(fx)+(fxCny?' ('+fmtCny(fxCny)+' tệ)':'')+(buy?' · quẹt thẻ '+short(buy):'')+' · ship '+short(shopOut-fx-buy)+'</span></div><span class="val">−'+money(shopOut)+'</span></div>'+
     '<div class="cell"><div class="ctext"><span class="lbl">Chi cá nhân</span><span class="sub">Gồm cả khoản quẹt thẻ, ví</span></div><span class="val">−'+money(me)+'</span>'+budgetHtml+'</div>';
   $('bEdit').onclick=()=>{
     const cell=$('bEdit').closest('.extra');
@@ -2291,7 +2339,7 @@ $('tdFrom').addEventListener('change',e=>{
   if(!c){toast('Gõ mã đơn kiểu DH00040 nha');e.target.value=tdFrom();return}
   e.target.value=c;
   profile=Object.assign({},profile,{tdFrom:c});
-  shop.td.events=[];shop.td.pending=[];shop.td.state='loading';render();refreshShop();
+  shop.td.events=[];shop.td.pending=[];shop.td.cny=[];shop.td.state='loading';render();refreshShop();
   if(backend)backend.saveProfile(profile).then(()=>toast('Tiệm Dứa tính từ đơn '+c),()=>toast('Chưa lưu được'));
 });
 $('incPersonal').addEventListener('change',e=>{if(!backend)return;backend.saveProfile(Object.assign({},profile,{includePersonal:e.target.checked})).then(()=>toast(e.target.checked?'Số dư đã trừ chi tiêu cá nhân':'Số dư chỉ tính tiền shop'),()=>toast('Chưa lưu được'))});

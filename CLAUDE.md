@@ -16,7 +16,7 @@ Pearly là sổ tiền cá nhân của chủ shop (Tiệm Dứa + Pinya Printing
     - `pearly_entries(user_id, id, data jsonb, updated_at)`: mỗi dòng là một khoản ghi.
     - `pearly_profile(user_id, data jsonb, updated_at)`: ví/thẻ, mục chi, ngân sách, số dư gốc (anchor), offset.
     - `pearly_owners(user_id)`: danh sách chủ được dùng Pearly. RLS chặn mọi người khác.
-    - Hàm `pearly_is_owner()` và `pearly_td_events(from_code text)`: trả tiền khách CK đã xác nhận, CK đang chờ, phí ship (khi hàng về kho), tiền hoàn lại khách (`refund`, bảng `order_refunds`) tính từ đơn `from_code`.
+    - Hàm `pearly_is_owner()` và `pearly_td_events(from_code text)`: trả tiền khách CK đã xác nhận, CK đang chờ, phí ship (khi hàng về kho), tiền hoàn lại khách (`refund`, bảng `order_refunds`), tiền mua hàng (`buy`: `sub` = `cny` hoặc `vnd`, kèm `cny`) tính từ đơn `from_code`.
   - **Pinya**: từ 12/2026 máy chủ Pinya chuyển sang Cloudflare (repo `littledua/pinyaprinting`, thư mục `functions/` + `server/`). Pearly đăng nhập bằng `POST https://pinyaprinting.pages.dev/api/login` (tài khoản admin Pinya, cột `pearly` trong bảng `users` phải bằng 1), rồi đọc tiền qua `GET /api/pearly` (trả cùng dạng như hàm `pearly_pp_events()` cũ: orders, jobs, fees, whs). Client trong `index.html` là `pinyaClient`.
 - Khoá công khai (publishable) của Supabase Tiệm Dứa nằm trong `SBCONF` ở `index.html`. Không đưa khoá bí mật vào repo.
 - Đăng nhập: email + mật khẩu tài khoản admin. Tiệm Dứa (Supabase) và Pinya (Cloudflare) đều có tài khoản của chủ. App tự đăng nhập Pinya bằng cùng mật khẩu, sai thì hiện nút "Đăng nhập Pinya".
@@ -38,9 +38,10 @@ Pearly là sổ tiền cá nhân của chủ shop (Tiệm Dứa + Pinya Printing
 - **Số dư ngân hàng** = số dư thật chủ nhập (anchor) + tiền vào − chi trả bằng ngân hàng − trả nợ thẻ/ví − đổi tệ. Khoản quẹt thẻ hay ví trả sau **không** trừ ngân hàng lúc quẹt, chỉ trừ khi trả nợ.
 - **Loại khoản** (`data.kind`): không có kind là chi thường; `thu` là tiền vào; `doite` là đổi tệ (có `cny`); `tra_no` là trả nợ thẻ/ví (`acct`).
 - **Tiền shop:**
-  - Tiệm Dứa tính từ đơn **DH00040**: cộng khi chủ xác nhận khách CK, trừ phí ship khi hàng về kho, trừ tiền **hoàn lại khách** (nhà bán hủy món, vào ngày chuyển trả). **Không** trừ tiền hàng, tiền in.
+  - Tiệm Dứa tính từ đơn **DH00040**: cộng khi chủ xác nhận khách CK, trừ phí ship khi hàng về kho, trừ tiền **hoàn lại khách** (nhà bán hủy món, vào ngày chuyển trả). Tiền hàng: đơn nhập **trả tệ** thì chỉ trừ **ví tệ**; đơn nhập **quẹt thẻ** (VND, cột `inbound_orders.paid_by_card`) thì trừ **ngân hàng** lúc tạo đơn (khoản `buy` của `pearly_td_events`). Nháp và đơn hủy không tính.
   - Pinya tính từ ngày **07/10/2026**.
   - Đơn chưa có thanh toán thì không cộng gì.
+- **Ví tệ** = số tệ thật chủ nhập (`profile.cnyAnchor`) + tệ đổi được (khoản `doite`) − tệ trả đơn nhập Tiệm Dứa, chỉ tính các khoản sau lúc nhập. Pinya chưa nối (chủ đang thêm ô trả tệ/VND bên Pinya).
 - **Thẻ/ví:**
   - MoMo, ZaloPay, SPayLater: hạn ngày **10**.
   - Thẻ tín dụng HC: hạn ngày **12**, sao kê ngày 31.
